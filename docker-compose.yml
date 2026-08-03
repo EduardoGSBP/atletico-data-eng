@@ -1,0 +1,119 @@
+version: '3.8'
+
+x-airflow-common: &airflow-common
+  build: .
+  environment: &airflow-common-env
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__CORE__AUTH_MANAGER: airflow.providers.fab.auth_manager.fab_auth_manager.FabAuthManager
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres_airflow/airflow
+    AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
+    AIRFLOW__WEBSERVER__EXPOSE_CONFIG: 'true'
+    AIRFLOW__WEBSERVER__SECRET_KEY: 'atletico_mineiro_data_eng_2026_fixed_key'
+    # Airflow 3: chave usada para assinar os tokens JWT trocados entre
+    # api-server / scheduler / dag-processor / triggerer — precisa ser
+    # igual em todos os serviços, senão eles não confiam uns nos outros.
+    AIRFLOW__API_AUTH__JWT_SECRET: 'atletico_mineiro_jwt_fixed_key_2026'
+    AIRFLOW__CORE__EXECUTION_API_SERVER_URL: 'http://airflow-apiserver:8080/execution/'
+    POSTGRES_HOST: postgres_dw
+    POSTGRES_DB: atletico_dw
+    POSTGRES_USER: atletico
+    POSTGRES_PASSWORD: atletico
+    API_FOOTBALL_KEY: ${API_FOOTBALL_KEY}
+  volumes:
+    - ./dags:/opt/airflow/dags
+    - ./ingestion:/opt/airflow/ingestion
+    - ./dbt_atletico:/opt/airflow/dbt_atletico
+    - ./data:/opt/airflow/data
+    - airflow_logs:/opt/airflow/logs
+  depends_on:
+    - postgres_airflow
+    - postgres_dw
+
+services:
+  # Banco interno do Airflow (metadados de execução das DAGs)
+  postgres_airflow:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow
+      POSTGRES_DB: airflow
+    volumes:
+      - postgres_airflow_data:/var/lib/postgresql/data
+
+  # Data warehouse do projeto (onde ficam raw, staging, marts)
+  postgres_dw:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: atletico
+      POSTGRES_PASSWORD: atletico
+      POSTGRES_DB: atletico_dw
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_dw_data:/var/lib/postgresql/data
+
+  airflow-init:
+    <<: *airflow-common
+    entrypoint: /bin/bash
+    command:
+      - -c
+      - |
+        airflow db migrate &&
+        airflow users create \
+          --username admin --password admin \
+          --firstname Admin --lastname Atletico \
+          --role Admin --email admin@example.com || true
+
+  # API server = substitui o antigo "webserver" no Airflow 3.
+  # É por ele que você acessa a UI em http://localhost:8080
+  airflow-apiserver:
+    <<: *airflow-common
+    command: api-server
+    ports:
+      - "8080:8080"
+    depends_on:
+      - airflow-init
+
+  # Decide quando cada task deve rodar
+  airflow-scheduler:
+    <<: *airflow-common
+    command: scheduler
+    depends_on:
+      - airflow-init
+
+  # No Airflow 3, o parsing dos arquivos de DAG virou um processo próprio,
+  # separado do scheduler (antes ficava tudo junto)
+  airflow-dag-processor:
+    <<: *airflow-common
+    command: dag-processor
+    depends_on:
+      - airflow-init
+
+  # Executa o loop de eventos de tasks "deferrable" (sensors assíncronos etc).
+  # Não usamos isso neste projeto, mas é um componente padrão da arquitetura.
+  airflow-triggerer:
+    <<: *airflow-common
+    command: triggerer
+    depends_on:
+      - airflow-init
+
+  dashboard:
+    build: .
+    entrypoint: []
+    command: ["streamlit", "run", "dashboard/app.py", "--server.port=8501", "--server.address=0.0.0.0"]
+    environment:
+      POSTGRES_HOST: postgres_dw
+      POSTGRES_DB: atletico_dw
+      POSTGRES_USER: atletico
+      POSTGRES_PASSWORD: atletico
+    volumes:
+      - ./dashboard:/app/dashboard
+    ports:
+      - "8501:8501"
+    depends_on:
+      - postgres_dw
+
+volumes:
+  postgres_airflow_data:
+  postgres_dw_data:
+  airflow_logs:

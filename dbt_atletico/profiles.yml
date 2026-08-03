@@ -1,0 +1,12 @@
+atletico_dw:
+  target: dev
+  outputs:
+    dev:
+      type: postgres
+      host: "{{ env_var('POSTGRES_HOST', 'localhost') }}"
+      port: "{{ env_var('POSTGRES_PORT', '5432') | as_number }}"
+      user: "{{ env_var('POSTGRES_USER', 'atletico') }}"
+      pass: "{{ env_var('POSTGRES_PASSWORD', 'atletico') }}"
+      dbname: "{{ env_var('POSTGRES_DB', 'atletico_dw') }}"
+      schema: public
+      threads: 4

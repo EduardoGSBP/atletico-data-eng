@@ -1,0 +1,39 @@
+version: 2
+
+models:
+  - name: mart_desempenho_partidas
+    description: "Uma linha por partida do Atlético-MG, com resultado sob a perspectiva do clube."
+    columns:
+      - name: fixture_id
+        description: "ID único da partida na API-Football"
+        tests:
+          - unique
+          - not_null
+      - name: resultado
+        tests:
+          - accepted_values:
+              values: ['vitoria', 'empate', 'derrota']
+              quote: true
+              config:
+                where: "status_short = 'FT'"
+      - name: mando_de_campo
+        tests:
+          - accepted_values:
+              values: ['casa', 'fora']
+
+  - name: mart_resumo_temporada
+    description: "Métricas agregadas de desempenho por temporada e mando de campo."
+    columns:
+      - name: aproveitamento_pct
+        description: "Percentual de aproveitamento de pontos (0-100)"
+        tests:
+          - not_null
+
+  - name: mart_valor_elenco
+    description: "Valor de mercado do elenco agrupado por posição, na extração mais recente."
+    columns:
+      - name: posicao
+        tests:
+          - not_null:
+              config:
+                severity: warn

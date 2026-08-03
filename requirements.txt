@@ -1,0 +1,23 @@
+# Ingestão
+requests==2.32.3
+beautifulsoup4==4.12.3
+python-dotenv==1.0.1
+
+# Banco de dados
+psycopg2-binary==2.9.9
+
+# Transformação
+dbt-core==1.9.1
+dbt-postgres==1.9.1
+
+# Airflow 3: operadores comuns e auth manager saíram do core e viraram providers
+apache-airflow-providers-standard==1.16.0
+apache-airflow-providers-fab==3.7.3
+
+# Dashboard
+streamlit==1.60.0
+plotly==5.22.0
+pandas==2.2.2
+
+# Orquestração (já vem na imagem base do Airflow, listado por clareza)
+# apache-airflow==2.9.1

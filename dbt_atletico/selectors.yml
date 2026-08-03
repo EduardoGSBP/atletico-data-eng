@@ -1,0 +1,3 @@
+# Este arquivo é só documentação de referência.
+# A variável `atletico_team_id` é declarada em dbt_project.yml (seção vars)
+# e usada nos modelos via {{ var('atletico_team_id') }}.
